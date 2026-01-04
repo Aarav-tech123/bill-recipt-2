@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Car Sim - Gemini</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; }
+        #instructions { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.5); color: white; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="instructions">
+    <b>Controls:</b><br>
+    W / S : Accelerate / Brake<br>
+    A / D : Steering<br>
+    Space : Handbrake
+</div>
+
+<script type="module">
+    import * as THREE from 'https://cdn.skypack.dev/three@0.136.0';
+
+    // --- Setup Scene ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB); // Sky blue
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // --- Lights ---
+    const light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(10, 20, 10);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x404040));
+
+    // --- Ground ---
+    const grid = new THREE.GridHelper(1000, 100, 0x000000, 0x000000);
+    scene.add(grid);
+    const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1000, 1000),
+        new THREE.MeshStandardMaterial({ color: 0x333333 })
+    );
+    plane.rotation.x = -Math.PI / 2;
+    scene.add(plane);
+
+    // --- The Car ---
+    const car = new THREE.Group();
+    
+    // Body
+    const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 0.5, 4),
+        new THREE.MeshStandardMaterial({ color: 0xff0000 })
+    );
+    body.position.y = 0.5;
+    car.add(body);
+
+    // Cabin
+    const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.6, 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+    );
+    cabin.position.y = 1.05;
+    cabin.position.z = -0.2;
+    car.add(cabin);
+
+    scene.add(car);
+
+    // --- Input Handling ---
+    const keys = { w: false, s: false, a: false, d: false, space: false };
+    window.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+
+    // --- Physics Variables ---
+    let speed = 0;
+    let acceleration = 0.005;
+    let friction = 0.98;
+    let steering = 0;
+    let maxSpeed = 0.5;
+
+    // --- Game Loop ---
+    function animate() {
+        requestAnimationFrame(animate);
+
+        // Movement Logic
+        if (keys.w) speed += acceleration;
+        if (keys.s) speed -= acceleration;
+        if (keys[' ']) speed *= 0.9; // Handbrake
+
+        // Friction & Limits
+        speed *= friction;
+        if (Math.abs(speed) < 0.001) speed = 0;
+
+        // Steering Logic (Only turn if moving)
+        if (Math.abs(speed) > 0.01) {
+            const turnSpeed = 0.04 * (speed > 0 ? 1 : -1);
+            if (keys.a) car.rotation.y += turnSpeed;
+            if (keys.d) car.rotation.y -= turnSpeed;
+        }
+
+        // Apply Movement
+        car.position.x += Math.sin(car.rotation.y) * speed;
+        car.position.z += Math.cos(car.rotation.y) * speed;
+
+        // Camera Follow Logic
+        const relativeCameraOffset = new THREE.Vector3(0, 3, -8);
+        const cameraOffset = relativeCameraOffset.applyMatrix4(car.matrixWorld);
+        camera.position.lerp(cameraOffset, 0.1); // Smooth follow
+        camera.lookAt(car.position);
+
+        renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Handle Resize
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+</body>
+</html>
